@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Requirement System</title>
+  <style>
+    table { border-collapse: collapse; }
+    td, th { border: 1px solid #ccc; padding: 4px; }
+    form { margin: 0; }
+  </style>
+</head>
+<body>
+  <h1>Requirement System</h1>
+  <section>
+    <h2>Create Requirement</h2>
+    <form id="createForm">
+      <input name="user" placeholder="User" required>
+      <select name="role">
+        <option value="business">Business</option>
+        <option value="product_manager">Product Manager</option>
+      </select>
+      <input name="title" placeholder="Title" required>
+      <input name="description" placeholder="Description" required>
+      <input name="priority" type="number" value="1" required>
+      <select name="type">
+        <option value="monthly">Monthly</option>
+        <option value="iterative">Iterative</option>
+      </select>
+      <input name="parent_code" placeholder="Parent code">
+      <button type="submit">Create</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Requirements</h2>
+    <table id="reqTable">
+      <thead>
+        <tr>
+          <th>Code</th><th>Title</th><th>Description</th><th>Priority</th><th>Type</th><th>Status</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <script>
+    async function refresh() {
+      const res = await fetch('/api/requirements');
+      const data = await res.json();
+      const tbody = document.querySelector('#reqTable tbody');
+      tbody.innerHTML = '';
+      data.forEach(req => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${req.code}</td><td>${req.title}</td><td>${req.description}</td>`+
+                       `<td>${req.priority}</td><td>${req.type}</td><td>${req.status}</td>`;
+        const actions = document.createElement('td');
+
+        const priorityForm = document.createElement('form');
+        priorityForm.innerHTML = `\
+          <input name="user" placeholder="User" required>\
+          <select name="role">\
+            <option value="business">Business</option>\
+            <option value="product_manager">Product Manager</option>\
+          </select>\
+          <input name="priority" type="number" value="${req.priority}" style="width:60px">\
+          <button>Set</button>`;
+        priorityForm.onsubmit = async e => {
+          e.preventDefault();
+          const fd = new FormData(priorityForm);
+          await fetch(`/api/requirements/${req.code}/priority`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              user: fd.get('user'),
+              role: fd.get('role'),
+              priority: parseInt(fd.get('priority'))
+            })
+          });
+          refresh();
+        };
+        actions.appendChild(priorityForm);
+
+        const statusForm = document.createElement('form');
+        statusForm.innerHTML = `\
+          <input name="user" placeholder="User" required>\
+          <select name="role">\
+            <option value="product_manager">Product Manager</option>\
+            <option value="business">Business</option>\
+          </select>\
+          <button>Advance Status</button>`;
+        statusForm.onsubmit = async e => {
+          e.preventDefault();
+          const fd = new FormData(statusForm);
+          const res = await fetch(`/api/requirements/${req.code}/advance`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ user: fd.get('user'), role: fd.get('role') })
+          });
+          if (!res.ok) alert('Cannot advance status');
+          refresh();
+        };
+        actions.appendChild(statusForm);
+
+        tr.appendChild(actions);
+        tbody.appendChild(tr);
+      });
+    }
+
+    document.getElementById('createForm').onsubmit = async e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = {};
+      fd.forEach((v,k)=>{ if(v) payload[k]=v; });
+      payload.priority = parseInt(payload.priority);
+      await fetch('/api/requirements', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      e.target.reset();
+      refresh();
+    };
+
+    refresh();
+  </script>
+</body>
+</html>
